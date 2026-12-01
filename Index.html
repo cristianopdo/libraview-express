@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Libraview Express • Vídeo em Libras</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#090915; --painel:rgba(255,255,255,.045); --painel2:rgba(255,255,255,.075);
+    --borda:rgba(255,255,255,.09); --borda2:rgba(255,255,255,.16);
+    --txt:#eef0ff; --txt2:#a7abc9; --txt3:#6f7396;
+    --violeta:#8b5cf6; --ciano:#22d3ee; --coral:#fb7185; --verde:#34d399; --ambar:#fbbf24;
+    --grad:linear-gradient(135deg,#8b5cf6 0%,#6366f1 45%,#22d3ee 100%);
+    --sora:'Sora',system-ui,sans-serif; --inter:'Inter',system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;min-width:0}
+  body{font:14px/1.55 var(--inter);background:var(--bg);color:var(--txt);min-height:100vh}
+  body::before{content:"";position:fixed;inset:0;z-index:-1;background:
+    radial-gradient(40% 40% at 12% 8%,rgba(139,92,246,.25),transparent 70%),
+    radial-gradient(35% 35% at 92% 12%,rgba(34,211,238,.15),transparent 70%),var(--bg)}
+  button,input,select,textarea{font:inherit;color:inherit}
+  button{cursor:pointer;border:none;background:none}
+  .oculto{display:none!important}
+
+  header{display:flex;align-items:center;gap:14px;padding:16px clamp(16px,3vw,32px);border-bottom:1px solid var(--borda);background:rgba(9,9,21,.6);backdrop-filter:blur(16px);position:sticky;top:0;z-index:20}
+  .logo{width:44px;height:44px;border-radius:14px;background:var(--grad);display:grid;place-items:center;flex:none;box-shadow:0 10px 28px -8px rgba(139,92,246,.7)}
+  header h1{font:800 21px var(--sora);letter-spacing:-.4px}
+  header h1 span{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+  header small{display:block;color:var(--txt2);font-size:12px}
+  .topo-botoes{margin-left:auto;display:flex;gap:8px}
+  .selo-local .sep{opacity:.5}
+  .selo-local b{font-variant-numeric:tabular-nums}
+  .selo-local{display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;background:rgba(52,211,153,.1);border:1px solid rgba(52,211,153,.3);color:#a7f3d0;font-size:12px;font-weight:600;white-space:nowrap}
+
+  main{max-width:1320px;margin:0 auto;padding:22px clamp(16px,3vw,32px) 60px}
+  .passos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:18px}
+  .passo{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:var(--painel);border:1px solid var(--borda);color:var(--txt3);font-weight:600;font-size:13px}
+  .passo b{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;background:var(--painel2);font:700 13px var(--sora);flex:none}
+  .passo.ativo{color:var(--txt);border-color:rgba(139,92,246,.5)}.passo.ativo b{background:var(--grad)}
+  .passo.feito{color:var(--txt2)}.passo.feito b{background:rgba(52,211,153,.2);color:var(--verde)}
+
+  .grade{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;align-items:start}
+  .painel{background:var(--painel);border:1px solid var(--borda);border-radius:18px;overflow:hidden}
+  .cab{display:flex;align-items:center;gap:10px;padding:13px 16px;border-bottom:1px solid var(--borda);font:700 14px var(--sora)}
+  .cab .tag{margin-left:auto;font:600 11.5px var(--inter);color:var(--txt2)}
+  .corpo{padding:16px}
+
+  .zona{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:300px;padding:30px 20px;margin:16px;border:2px dashed rgba(139,92,246,.45);border-radius:16px;background:rgba(139,92,246,.06);cursor:pointer;text-align:center;transition:.2s}
+  .zona:hover,.zona.arrastando{background:rgba(139,92,246,.14);border-color:var(--violeta)}
+  .zona .ico{font-size:40px}.zona b{font:700 17px var(--sora)}.zona small{color:var(--txt3)}
+  video#player{display:block;width:100%;aspect-ratio:16/9;background:#000}
+  .meta{display:flex;flex-wrap:wrap;gap:8px 16px;padding:12px 16px;color:var(--txt2);font-size:12.5px;border-top:1px solid var(--borda)}
+  .meta b{color:var(--txt);word-break:break-word}
+
+  .opcoes{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end}
+  label.rot{display:block;font-size:12px;color:var(--txt2);font-weight:600;margin-bottom:6px}
+  select{width:100%;padding:11px 12px;border-radius:12px;background:#15162c;border:1px solid var(--borda);outline:none}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 16px;min-height:44px;border-radius:12px;font-weight:600;font-size:13.5px;transition:.2s;white-space:nowrap;text-decoration:none}
+  .pri{background:var(--grad);color:#fff;box-shadow:0 10px 28px -10px rgba(139,92,246,.8)}
+  .pri:hover{filter:brightness(1.08)}
+  .sec{background:var(--painel);border:1px solid var(--borda);color:var(--txt)}
+  .sec:hover{background:var(--painel2);border-color:var(--borda2)}
+  .mini{padding:7px 11px;min-height:34px;font-size:12.5px;border-radius:10px}
+  .btn:disabled{opacity:.45;pointer-events:none}
+  .btn:focus-visible,select:focus-visible{outline:2px solid var(--ciano);outline-offset:2px}
+  .nota{font-size:12.5px;color:var(--txt2);line-height:1.55;margin-top:10px}
+  .aviso{margin-top:12px;padding:11px 13px;border-radius:12px;font-size:12.5px;line-height:1.5;background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.25);color:#fde68a}
+
+  .prog{margin-top:14px}
+  .barra{height:8px;border-radius:8px;background:var(--painel2);overflow:hidden}
+  .barra div{height:100%;width:0;background:var(--grad);transition:width .4s ease}
+  .prog-linha{display:flex;justify-content:space-between;gap:10px;margin-top:8px;font-size:12.5px;color:var(--txt2)}
+  .prog-linha b{color:var(--txt);font-variant-numeric:tabular-nums}
+
+  .ferr{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--borda)}
+  .ferr .info{font-size:12px;color:var(--txt3);margin-right:auto}
+  .lista{max-height:520px;overflow:auto;padding:12px 16px;display:flex;flex-direction:column;gap:8px}
+  .seg{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start;padding:10px 12px;border-radius:12px;background:var(--painel);border:1px solid var(--borda)}
+  .seg.ativo{border-color:var(--violeta);box-shadow:0 0 0 3px rgba(139,92,246,.18)}
+  .tempo{font:600 11px var(--sora);color:var(--ciano);background:rgba(34,211,238,.1);padding:5px 8px;border-radius:8px;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .tempo:hover{background:rgba(34,211,238,.22)}
+  .txt{font-size:14.5px;line-height:1.55;outline:none;border-radius:6px;padding:2px 4px}
+  .editando .txt{background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px var(--borda2)}
+  .sinal{width:36px;height:36px;border-radius:10px;background:var(--grad);display:grid;place-items:center;font-size:16px}
+  .vazio{padding:34px 16px;text-align:center;color:var(--txt3);font-size:13px}
+
+  .palco{margin:14px 16px 16px;padding:16px;border-radius:14px;border:1px dashed rgba(139,92,246,.45);background:linear-gradient(135deg,rgba(139,92,246,.14),rgba(34,211,238,.06));font:600 16px/1.5 var(--sora);min-height:80px;cursor:pointer}
+  .palco.vazio-palco{font:500 13px/1.5 var(--inter);color:var(--txt3)}
+  .rec{display:flex;align-items:center;gap:10px;margin:0 16px 16px;padding:12px 14px;border-radius:12px;background:var(--painel2)}
+  .rec .ponto{width:12px;height:12px;border-radius:50%;background:#ef4444;box-shadow:0 0 12px #ef4444;animation:pisca 1s infinite;flex:none}
+  @keyframes pisca{50%{opacity:.35}}
+  .resultado{margin:0 16px 16px}
+  .opcoes-grav{display:flex;flex-direction:column;gap:8px;padding:0 16px 14px;font-size:13px;color:var(--txt2)}
+  .opcoes-grav label{display:flex;gap:10px;align-items:flex-start;cursor:pointer;line-height:1.4}
+  .status-grav{margin-top:2px;padding:9px 12px;border-radius:10px;background:var(--painel2);color:var(--txt);font-size:12.5px;line-height:1.45}
+  .opcoes-grav input{width:18px;height:18px;accent-color:var(--violeta);flex:none;margin-top:1px}
+  .resultado video{width:100%;border-radius:12px;background:#000;display:block;margin-bottom:10px}
+
+  .fundo{position:fixed;inset:0;background:rgba(4,4,12,.72);backdrop-filter:blur(8px);display:grid;place-items:center;padding:20px;z-index:50}
+  .modal{width:min(680px,100%);max-height:90vh;overflow:auto;background:#12132a;border:1px solid var(--borda2);border-radius:20px;padding:22px}
+  .modal h3{font:700 19px var(--sora);margin-bottom:6px}
+  textarea{width:100%;min-height:220px;margin:12px 0;padding:12px;border-radius:12px;background:rgba(0,0,0,.25);border:1px solid var(--borda);outline:none;font:14px/1.6 var(--inter);resize:vertical}
+  .acoes{display:flex;flex-wrap:wrap;gap:8px}
+  .toasts{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:60;pointer-events:none;width:min(560px,92vw)}
+  .toast{padding:11px 16px;border-radius:12px;background:#1b1c36;border:1px solid var(--borda2);font-size:13px;box-shadow:0 18px 50px -18px rgba(0,0,0,.8)}
+  .toast.erro{border-color:rgba(251,113,133,.6)}.toast.ok{border-color:rgba(52,211,153,.6)}
+
+  @media (max-width:980px){.grade{grid-template-columns:minmax(0,1fr)}}
+  @media (max-width:760px){.rot-cab{display:none}}
+  .modal .fechar{float:right;width:36px;height:36px;border-radius:10px;background:var(--painel2);font-size:16px}
+  .equacao{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+  .termo{padding:14px;border-radius:14px;background:var(--painel);border:1px solid var(--borda)}
+  .termo b{display:block;font:800 19px var(--sora);background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .termo small{display:block;color:var(--txt2);font-size:12.5px;margin-top:4px;line-height:1.45}
+  .modal p.tx{color:var(--txt2);font-size:14px;line-height:1.65;margin-bottom:10px}
+  .modal p.tx b{color:var(--txt)}
+  .manual-passo{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--borda)}
+  .manual-passo .n{width:34px;height:34px;border-radius:10px;background:var(--grad);display:grid;place-items:center;font:700 15px var(--sora)}
+  .manual-passo h4{font:700 15px var(--sora);margin-bottom:3px}
+  .manual-passo p{color:var(--txt2);font-size:14px;line-height:1.6}
+  .manual-passo p b{color:var(--txt)}
+  .duvidas{margin-top:14px}
+  .duvidas details{border:1px solid var(--borda);border-radius:12px;background:var(--painel);margin-bottom:8px}
+  .duvidas summary{cursor:pointer;padding:12px 14px;font-weight:600;font-size:14px}
+  .duvidas details p{padding:0 14px 12px;color:var(--txt2);font-size:13.5px;line-height:1.6}
+  @media (max-width:600px){.equacao{grid-template-columns:minmax(0,1fr)}}
+  @media (max-width:600px){.passos{grid-template-columns:minmax(0,1fr)}.selo-local{display:none}.opcoes{grid-template-columns:minmax(0,1fr)}}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">
+    <svg width="24" height="24" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M1.5 16C5.5 8.5 10.5 5 16 5s10.5 3.5 14.5 11c-4 7.5-9 11-14.5 11S5.5 23.5 1.5 16z" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M12.5 21.5v-6.2M15 21.5v-8.3M17.5 21.5v-7.6M20 21.5v-5.4" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M12.5 21.5c0 2 1.6 3 3.8 3s4.2-1.2 4.2-3.4l1.6-3.1" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </div>
+  <div>
+    <h1>Libraview <span>Express</span></h1>
+    <small>SEE - Secretaria de Estado de Educação</small>
+  </div>
+  <div class="topo-botoes">
+    <button class="btn sec mini" id="btnNome" title="Por que este nome?">💡<span class="rot-cab"> O nome</span></button>
+    <button class="btn sec mini" id="btnManual" title="Como usar a ferramenta">📘<span class="rot-cab"> Como usar</span></button>
+  </div>
+  <div class="selo-local" id="relogio" title="Data e hora atuais"><span id="relData"></span><span class="sep">·</span><b id="relHora"></b></div>
+</header>
+
+<main>
+  <div class="passos">
+    <div class="passo ativo" id="p1"><b>1</b>Escolha o vídeo</div>
+    <div class="passo" id="p2"><b>2</b>Transcreva e revise</div>
+    <div class="passo" id="p3"><b>3</b>Sinalize em Libras</div>
+  </div>
+
+  <div class="grade">
+    <!-- COLUNA 1: VÍDEO + TRANSCREVER -->
+    <section class="painel">
+      <div class="cab">▶️ Vídeo <span class="tag" id="tagVideo">nenhum arquivo</span></div>
+      <label class="zona" id="zona">
+        <input type="file" id="arquivo" accept="video/*,audio/*" hidden>
+        <span class="ico">📂</span>
+        <b>Clique para escolher ou arraste um vídeo</b>
+        <small>MP4, WEBM, MOV, MP3… direto do seu computador, de qualquer tamanho</small>
+      </label>
+      <div id="areaVideo" class="oculto">
+        <video id="player" controls playsinline></video>
+        <div class="meta" id="meta"></div>
+      </div>
+      <div class="corpo" style="border-top:1px solid var(--borda)">
+        <div class="opcoes">
+          <div>
+            <label class="rot" for="qualidade">Qualidade da transcrição</label>
+            <select id="qualidade">
+              <option value="onnx-community/whisper-base">Rápida: Whisper Base (baixa ~80 MB na 1ª vez)</option>
+              <option value="onnx-community/whisper-small">Precisa: Whisper Small (baixa ~250 MB na 1ª vez)</option>
+            </select>
+          </div>
+          <button class="btn pri" id="btnTranscrever" disabled>🎙️ Transcrever</button>
+        </div>
+        <p class="nota">O Whisper (a tecnologia do TurboScribe) roda <b>no seu navegador</b>. Na primeira vez, ele baixa o modelo, e depois o modelo fica guardado no Chrome. O vídeo não sai do seu computador.</p>
+        <div class="prog oculto" id="prog">
+          <div class="barra"><div id="barra"></div></div>
+          <div class="prog-linha"><span id="progTxt">Preparando…</span><b id="progNum"></b></div>
+          <div class="acoes" style="margin-top:10px"><button class="btn sec mini" id="btnCancelar">Cancelar</button></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- COLUNA 2: TRANSCRIÇÃO + LIBRAS -->
+    <div style="display:flex;flex-direction:column;gap:18px">
+      <section class="painel">
+        <div class="cab">📝 Transcrição <span class="tag" id="tagTrans">aguardando</span></div>
+        <div class="ferr">
+          <span class="info" id="infoTrans">Clique no tempo de um trecho para ir àquele ponto do vídeo.</span>
+          <button class="btn sec mini" id="btnEditar" disabled>✏️ Editar</button>
+          <button class="btn sec mini" id="btnColar">✍️ Colar texto</button>
+          <button class="btn sec mini" id="btnTxt" disabled>⬇️ .txt</button>
+          <button class="btn sec mini" id="btnSrt" disabled>⬇️ .srt</button>
+          <button class="btn sec mini" id="btnCopiar" disabled>📋 Copiar</button>
+        </div>
+        <div class="lista" id="lista"><div class="vazio">A transcrição aparece aqui, trecho por trecho, enquanto é gerada.</div></div>
+      </section>
+
+      <section class="painel">
+        <div class="cab">🤟 Libras <span class="tag" id="tagVL">avatar VLibras</span></div>
+        <div class="palco vazio-palco" id="palco" title="Com o VLibras aberto, clique aqui para o avatar sinalizar (e gravar)">Depois de transcrever, o texto aparece aqui. Abra o VLibras e clique nele.</div>
+        <div class="opcoes-grav">
+          <label><input type="checkbox" id="autoGravar" checked> Gravar sozinho ao clicar no texto do quadro com o VLibras aberto</label>
+          <label><input type="checkbox" id="autoParar" checked> Parar sozinho quando o avatar terminar</label>
+          <div id="statusGrav" class="status-grav">⚪ Aguardando…</div>
+        </div>
+        <div class="acoes" style="padding:0 16px 16px">
+          <button class="btn pri" id="btnSinalizar" disabled>🤟 Sinalizar tudo</button>
+          <button class="btn sec" id="btnGravar" disabled>🎥 Gravar vídeo em Libras</button>
+          <button class="btn pri oculto" id="btnPreparar">🎬 Preparar gravação</button>
+        </div>
+        <div class="rec oculto" id="rec">
+          <span class="ponto"></span>
+          <div style="flex:1"><b id="recTxt">Gravando…</b><div class="nota" style="margin:0" id="recTxt2"></div></div>
+          <button class="btn pri mini" id="btnParar">⏹️ Parar</button>
+        </div>
+        <div class="resultado oculto" id="resultado">
+          <video id="videoLibras" controls playsinline></video>
+          <div class="acoes">
+            <a class="btn pri" id="baixarLibras">⬇️ Baixar vídeo em Libras</a>
+            <button class="btn sec oculto" id="btnSalvarDrive">☁️ Salvar no meu Google Drive</button>
+            <a class="btn sec oculto" id="lnkPastaDrive" target="_blank" rel="noopener">Abrir pasta no Drive ↗</a>
+          </div>
+        </div>
+        <p class="nota" style="padding:0 16px 16px;margin:0">Jeito mais fácil: clique no ícone azul do VLibras (à esquerda), depois clique no texto do quadro acima. A gravação começa e termina sozinha.</p>
+      </section>
+    </div>
+  </div>
+</main>
+
+<!-- Colar texto / legenda -->
+<div class="fundo oculto" id="modalColar">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tColar">
+    <h3 id="tColar">✍️ Colar texto ou legenda</h3>
+    <p class="nota" style="margin:0">Cole o texto falado no vídeo, ou uma legenda .srt/.vtt (mantém os tempos). Também dá para importar um arquivo.</p>
+    <textarea id="txtColar" placeholder="Cole aqui…"></textarea>
+    <div class="acoes">
+      <button class="btn pri" id="btnUsarColar">✅ Usar este texto</button>
+      <label class="btn sec" style="cursor:pointer">📄 Importar arquivo<input type="file" id="arqColar" accept=".srt,.vtt,.txt,text/plain" hidden></label>
+      <button class="btn sec" id="btnFecharColar">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- O nome -->
+<div class="fundo oculto" id="modalNome">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tNome">
+    <button class="fechar" data-fechar aria-label="Fechar">✕</button>
+    <h3 id="tNome">💡 Por que “Libraview Express”?</h3>
+    <div class="equacao">
+      <div class="termo"><b>Libra</b><small>De <i>Libras</i>, a Língua Brasileira de Sinais. Em latim, <i>libra</i> também quer dizer “balança”: equilíbrio e acesso igual para todos.</small></div>
+      <div class="termo"><b>view</b><small>“Visão”, em inglês. A Libras é uma língua que se <b>vê</b>, feita com as mãos, o corpo e o rosto.</small></div>
+      <div class="termo"><b>Express</b><small>“Rápido e direto”. Você escolhe o vídeo do computador e pronto: sem pasta, sem chave e sem esperar o servidor.</small></div>
+    </div>
+    <p class="tx">Juntando as três partes: <b>uma forma rápida de transformar a fala de um vídeo em algo que se vê em Libras</b>.</p>
+    <p class="tx">O ícone mostra uma <b>mão sinalizando dentro de um olho</b>: a comunicação chega pela visão.</p>
+    <p class="tx" style="margin:0">É a versão “expressa” do Libraview: enquanto o Libraview completo trabalha com uma pasta do Google Drive, esta roda tudo no seu próprio computador.</p>
+  </div>
+</div>
+
+<!-- Manual -->
+<div class="fundo oculto" id="modalManual">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tManual" style="width:min(720px,100%)">
+    <button class="fechar" data-fechar aria-label="Fechar">✕</button>
+    <h3 id="tManual">📘 Como usar, passo a passo</h3>
+    <p class="tx">São só 4 passos. Você não precisa de senha nem de chave.</p>
+
+    <div class="manual-passo"><span class="n">1</span><div>
+      <h4>Escolha o vídeo</h4>
+      <p>Clique na área com o ícone 📂 e escolha um vídeo do seu computador, ou arraste o arquivo para ela. O vídeo aparece na tela.</p></div></div>
+
+    <div class="manual-passo"><span class="n">2</span><div>
+      <h4>Transforme a fala em texto</h4>
+      <p>Clique em <b>🎙️ Transcrever</b> e espere a barra chegar ao fim. O texto vai aparecendo aos poucos, do lado direito.</p>
+      <p><b>Na primeira vez</b> demora mais, porque o computador baixa a “inteligência” que escuta o vídeo. Nas próximas vezes é mais rápido.</p></div></div>
+
+    <div class="manual-passo"><span class="n">3</span><div>
+      <h4>Confira o texto</h4>
+      <p>Leia o texto. Se tiver alguma palavra errada, clique em <b>✏️ Editar</b>, corrija e clique em <b>💾 Salvar edição</b>.</p>
+      <p>Clicando no horário de um trecho, o vídeo vai para aquele ponto.</p></div></div>
+
+    <div class="manual-passo" style="border:0"><span class="n">4</span><div>
+      <h4>Veja em Libras e baixe o vídeo</h4>
+      <p>a) Clique no <b>ícone azul do VLibras</b>, à esquerda da tela, e espere o avatar aparecer.</p>
+      <p>b) <b>Só na primeira vez:</b> se aparecer o botão <b>🎬 Preparar gravação</b>, clique nele, escolha <b>“Esta aba”</b> e clique em <b>Compartilhar</b>. Isso deixa o Express filmar a área do avatar.</p>
+      <p>c) Clique no <b>texto do quadro roxo</b>, no painel 🤟 Libras.</p>
+      <p>d) O avatar começa a sinalizar e a <b>gravação começa sozinha</b> (aparece uma bolinha vermelha). Quando o avatar termina, ela <b>para sozinha</b>.</p>
+      <p>e) Clique em <b>⬇️ Baixar vídeo em Libras</b>. O vídeo vai para a pasta Downloads. Se você abriu pelo link do Google, também aparece <b>☁️ Salvar no meu Google Drive</b>.</p></div></div>
+
+    <div class="duvidas">
+      <details><summary>O avatar não aparece</summary><p>Clique no ícone azul do VLibras e espere alguns segundos. Se mesmo assim não aparecer, a internet da sua rede pode estar bloqueando o site do VLibras.</p></details>
+      <details><summary>A gravação não começou</summary><p>Confira se o avatar já está aberto antes de clicar no texto do quadro. Você também pode clicar no botão <b>🎥 Gravar vídeo em Libras</b>.</p></details>
+      <details><summary>A gravação não parou sozinha</summary><p>Clique em <b>⏹️ Parar</b>. Isso pode acontecer se o avatar ficar se mexendo mesmo depois de terminar.</p></details>
+      <details><summary>A transcrição não começa</summary><p>Na primeira vez, o computador precisa baixar o Whisper pela internet. Se aparecer um aviso de bloqueio, tente em outra rede ou use <b>✍️ Colar texto</b> para colar o texto do vídeo.</p></details>
+      <details><summary>O download não começou</summary><p>Se você abriu a ferramenta pelo link do Google, o navegador pode bloquear o download. Use o botão <b>☁️ Salvar no meu Google Drive</b>: o vídeo vai para a pasta “Libraview Express • Vídeos em Libras” e você baixa por lá.</p></details>
+      <details><summary>Meu vídeo vai para a internet?</summary><p>Não. A transcrição acontece no seu próprio computador. Só o texto vai para o VLibras, para o avatar sinalizar.</p></details>
+    </div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<!-- Widget oficial do VLibras -->
+<div vw class="enabled">
+  <div vw-access-button class="active"></div>
+  <div vw-plugin-wrapper><div class="vw-plugin-top-wrapper"></div></div>
+</div>
+
+<!-- Código do Web Worker: o Whisper roda aqui, sem travar a tela -->
+<script type="text/plain" id="codigoWorker">
+import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';
+env.allowLocalModels = false;
+let asr = null;
+self.onmessage = async (e) => {
+  const m = e.data;
+  try {
+    if (m.tipo === 'carregar') {
+      const opcoes = m.dispositivo === 'webgpu'
+        ? { device: 'webgpu', dtype: { encoder_model: 'fp32', decoder_model_merged: 'q4' } }
+        : { device: 'wasm', dtype: 'q8' };
+      opcoes.progress_callback = (p) => self.postMessage({ tipo: 'progresso', p: p });
+      asr = await pipeline('automatic-speech-recognition', m.modelo, opcoes);
+      self.postMessage({ tipo: 'pronto' });
+    } else if (m.tipo === 'transcrever') {
+      let out;
+      try {
+        out = await asr(m.audio, { language: 'portuguese', task: 'transcribe', return_timestamps: true });
+      } catch (err) {
+        out = await asr(m.audio, { language: 'portuguese', task: 'transcribe' });
+      }
+      self.postMessage({ tipo: 'resultado', id: m.id, texto: out.text || '', chunks: out.chunks || [] });
+    }
+  } catch (err) {
+    self.postMessage({ tipo: 'erro', id: m.id, msg: String(err && err.message ? err.message : err) });
+  }
+};
+</script>
+
+<script>
+{
+/* ================= ESTADO ================= */
+const $ = (id) => document.getElementById(id);
+const st = { arquivo: null, url: '', duracao: 0, segs: [], editando: false, worker: null, modeloCarregado: '',
+  cancelado: false, rodando: false, gravacao: null, blobLibras: null, urlLibras: '' };
+const SETA = '--' + '>';
+const A = String.fromCharCode(38);
+const MAPA = { '&': A + 'amp;', '<': A + 'lt;', '>': A + 'gt;', '"': A + 'quot;', "'": A + '#39;' };
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => MAPA[c]);
+
+function toast(msg, tipo) {
+  const el = document.createElement('div');
+  el.className = 'toast ' + (tipo || '');
+  el.textContent = (tipo === 'erro' ? '⚠️ ' : tipo === 'ok' ? '✅ ' : '') + msg;
+  $('toasts').appendChild(el);
+  setTimeout(() => el.remove(), 5200);
+}
+function trechos(n) { return n + (n === 1 ? ' trecho' : ' trechos'); }
+function mb(b) { return (b / 1048576).toFixed(1).replace('.', ',') + ' MB'; }
+function hms(s) {
+  s = Math.max(0, Math.round(s || 0));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = String(s % 60).padStart(2, '0');
+  return h ? h + ':' + String(m).padStart(2, '0') + ':' + x : m + ':' + x;
+}
+function passo(n) {
+  ['p1', 'p2', 'p3'].forEach((id, i) => {
+    $(id).classList.toggle('feito', i + 1 < n);
+    $(id).classList.toggle('ativo', i + 1 === n);
+  });
+}
+
+/* ================= 1. ESCOLHER O VÍDEO ================= */
+function escolher(f) {
+  if (!f) return;
+  if (st.rodando) { toast('Aguarde a transcrição atual terminar ou cancele.', 'erro'); return; }
+  if (st.url) URL.revokeObjectURL(st.url);
+  st.arquivo = f; st.url = URL.createObjectURL(f);
+  const v = $('player');
+  v.src = st.url;
+  v.onloadedmetadata = () => {
+    st.duracao = isFinite(v.duration) ? v.duration : 0;
+    $('meta').innerHTML = '<b>' + esc(f.name) + '</b><span>' + mb(f.size) + '</span><span>' + (st.duracao ? hms(st.duracao) : '') + '</span>';
+  };
+  $('zona').classList.add('oculto');
+  $('areaVideo').classList.remove('oculto');
+  $('tagVideo').textContent = f.name;
+  $('btnTranscrever').disabled = false;
+  const salvo = lerSalvo(f);
+  if (salvo) { aplicarSegs(salvo, 'Transcrição salva deste arquivo carregada. Para refazer, clique em Transcrever.'); }
+  else { st.segs = []; renderSegs(); passo(2); }
+  toast('Vídeo carregado. Clique em 🎙️ Transcrever.', 'ok');
+}
+$('arquivo').onchange = () => escolher($('arquivo').files[0]);
+['dragenter', 'dragover'].forEach((ev) => $('zona').addEventListener(ev, (e) => { e.preventDefault(); $('zona').classList.add('arrastando'); }));
+['dragleave', 'drop'].forEach((ev) => $('zona').addEventListener(ev, (e) => { e.preventDefault(); $('zona').classList.remove('arrastando'); }));
+$('zona').addEventListener('drop', (e) => { const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) escolher(f); });
+$('tagVideo').addEventListener('click', () => { if (!st.rodando) $('arquivo').click(); });
+$('tagVideo').title = 'Clique para trocar o vídeo';
+$('tagVideo').style.cursor = 'pointer';
+
+/* ================= 2. TRANSCREVER (Whisper no navegador) ================= */
+async function extrairAudio(f) {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const ctx = new AC({ sampleRate: 16000 });             // o Whisper trabalha com 16 kHz
+  try {
+    const buf = await ctx.decodeAudioData(await f.arrayBuffer());
+    if (buf.numberOfChannels === 1) return buf.getChannelData(0).slice();
+    const n = buf.length, mono = new Float32Array(n), c = buf.numberOfChannels;
+    for (let ch = 0; ch < c; ch++) { const d = buf.getChannelData(ch); for (let i = 0; i < n; i++) mono[i] += d[i] / c; }
+    return mono;
+  } finally { ctx.close(); }
+}
+
+/** Divide o áudio em janelas de até 30 s, cortando nos pontos de silêncio para não partir palavras. */
+function janelas(audio) {
+  const SR = 16000, quadro = SR / 50, lista = [];
+  let ini = 0;
+  while (ini < audio.length) {
+    let fim = Math.min(audio.length, ini + 30 * SR);
+    if (fim < audio.length) {
+      let melhor = fim, menor = Infinity;
+      for (let p = ini + 22 * SR; p + quadro <= fim; p += quadro) {
+        let s = 0; for (let i = p; i < p + quadro; i++) s += audio[i] * audio[i];
+        if (s < menor) { menor = s; melhor = p + quadro / 2; }
+      }
+      fim = Math.floor(melhor);
+    }
+    let energia = 0; for (let i = ini; i < fim; i += 8) energia += audio[i] * audio[i];
+    lista.push({ ini: ini / SR, fim: fim / SR, dados: audio.subarray(ini, fim), silencio: energia / ((fim - ini) / 8) < 1e-6 });
+    ini = fim;
+  }
+  return lista;
+}
+
+function criarWorker() {
+  const codigo = $('codigoWorker').textContent;
+  return new Worker(URL.createObjectURL(new Blob([codigo], { type: 'text/javascript' })), { type: 'module' });
+}
+
+function pedir(worker, msg, transf) {
+  return new Promise((res, rej) => {
+    const id = Math.random().toString(36).slice(2);
+    const ouvir = (e) => {
+      const m = e.data;
+      if (m.tipo === 'progresso') { mostrarDownload(m.p); return; }
+      if (msg.tipo === 'carregar' && m.tipo === 'pronto') { worker.removeEventListener('message', ouvir); res(m); return; }
+      if (m.id === id && m.tipo === 'resultado') { worker.removeEventListener('message', ouvir); res(m); return; }
+      if (m.tipo === 'erro' && (m.id === id || msg.tipo === 'carregar')) { worker.removeEventListener('message', ouvir); rej(new Error(m.msg)); }
+    };
+    worker.addEventListener('message', ouvir);
+    // Erro ao iniciar o worker (ex.: a rede bloqueou o download da biblioteca do Whisper)
+    worker.addEventListener('error', (ev) => {
+      worker.removeEventListener('message', ouvir);
+      rej(new Error((ev && ev.message) ? ev.message : 'falha ao baixar a biblioteca do Whisper'));
+    }, { once: true });
+    worker.postMessage(Object.assign({ id: id }, msg), transf || []);
+  });
+}
+
+const baixando = {};
+function mostrarDownload(p) {
+  if (!p || !p.file) return;
+  if (p.status === 'progress' && p.total) baixando[p.file] = { l: p.loaded, t: p.total };
+  if (p.status === 'done' && baixando[p.file]) baixando[p.file].l = baixando[p.file].t;
+  let l = 0, t = 0; Object.values(baixando).forEach((x) => { l += x.l; t += x.t; });
+  if (!t) return;
+  progresso((l / t) * 100, 'Baixando o modelo Whisper (só na 1ª vez)…', mb(l) + ' de ' + mb(t));
+}
+function progresso(pct, txt, num) {
+  $('barra').style.width = Math.max(0, Math.min(100, pct)) + '%';
+  if (txt) $('progTxt').textContent = txt;
+  $('progNum').textContent = num || '';
+}
+
+async function temWebGPU() {
+  try { return !!(navigator.gpu && await navigator.gpu.requestAdapter()); } catch (e) { return false; }
+}
+
+async function prepararModelo(modelo) {
+  if (st.worker && st.modeloCarregado === modelo) return;
+  if (st.worker) st.worker.terminate();
+  const preferirGPU = await temWebGPU();
+  for (const disp of (preferirGPU ? ['webgpu', 'wasm'] : ['wasm'])) {
+    st.worker = criarWorker();
+    try {
+      progresso(2, 'Carregando o Whisper (' + (disp === 'webgpu' ? 'placa de vídeo' : 'processador') + ')…', '');
+      await pedir(st.worker, { tipo: 'carregar', modelo: modelo, dispositivo: disp });
+      st.modeloCarregado = modelo; st.dispositivo = disp;
+      return;
+    } catch (e) {
+      st.worker.terminate(); st.worker = null;
+      if (disp === 'wasm') throw new Error('Não foi possível carregar o Whisper: ' + e.message + '. A rede pode estar bloqueando cdn.jsdelivr.net ou huggingface.co.');
+    }
+  }
+}
+
+const LIXO = /(amara\.org|legendas pela comunidade|inscreva-se no canal|obrigad[oa] por assistir)/i;
+
+async function transcrever() {
+  if (!st.arquivo || st.rodando) return;
+  st.rodando = true; st.cancelado = false;
+  $('btnTranscrever').disabled = true;
+  $('prog').classList.remove('oculto');
+  st.segs = []; renderSegs(); passo(2);
+  $('tagTrans').textContent = 'transcrevendo…';
+  const t0 = Date.now();
+  try {
+    await prepararModelo($('qualidade').value);
+    if (st.cancelado) throw new Error('cancelado');
+    progresso(3, 'Extraindo o áudio do vídeo…', '');
+    const audio = await extrairAudio(st.arquivo);
+    const js = janelas(audio);
+    const total = audio.length / 16000;
+    for (let i = 0; i < js.length; i++) {
+      if (st.cancelado) throw new Error('cancelado');
+      const j = js[i];
+      const pct = (j.ini / total) * 100;
+      const gasto = (Date.now() - t0) / 1000;
+      const resta = i ? Math.round(gasto / i * (js.length - i)) : 0;
+      progresso(pct, 'Transcrevendo ' + hms(j.ini) + ' de ' + hms(total) + (st.dispositivo === 'webgpu' ? ' · placa de vídeo' : ' · processador'),
+        i ? '~' + hms(resta) + ' restantes' : '');
+      if (j.silencio) continue;
+      const r = await pedir(st.worker, { tipo: 'transcrever', audio: j.dados.slice() });
+      const partes = (r.chunks && r.chunks.length) ? r.chunks : [{ timestamp: [0, j.fim - j.ini], text: r.texto }];
+      partes.forEach((c) => {
+        const texto = String(c.text || '').trim();
+        if (!texto || LIXO.test(texto)) return;
+        const a = (c.timestamp && c.timestamp[0] != null) ? j.ini + c.timestamp[0] : j.ini;
+        const b = (c.timestamp && c.timestamp[1] != null) ? j.ini + c.timestamp[1] : j.fim;
+        st.segs.push({ ini: a, fim: b, texto: texto });
+      });
+      renderSegs();
+    }
+    progresso(100, 'Concluído em ' + hms((Date.now() - t0) / 1000) + '.', '');
+    $('tagTrans').textContent = trechos(st.segs.length);
+    salvar();
+    aplicarSegs(st.segs, null);
+    toast(st.segs.length ? 'Transcrição concluída! Revise e sinalize em Libras.' : 'Nenhuma fala encontrada no vídeo.', st.segs.length ? 'ok' : 'erro');
+  } catch (e) {
+    if (e.message === 'cancelado') { toast('Transcrição cancelada.'); $('tagTrans').textContent = 'cancelada'; }
+    else { toast(e.message, 'erro'); $('tagTrans').textContent = 'erro'; $('progTxt').textContent = e.message; }
+  } finally {
+    st.rodando = false;
+    $('btnTranscrever').disabled = false;
+    setTimeout(() => { if (!st.rodando) $('prog').classList.add('oculto'); }, 4000);
+  }
+}
+$('btnTranscrever').onclick = transcrever;
+$('btnCancelar').onclick = () => {
+  st.cancelado = true;
+  if (st.worker) { st.worker.terminate(); st.worker = null; st.modeloCarregado = ''; }
+  st.rodando = false; $('btnTranscrever').disabled = false; $('prog').classList.add('oculto');
+};
+
+/* ================= LISTA, EDIÇÃO E EXPORTAÇÃO ================= */
+function renderSegs() {
+  const l = $('lista');
+  if (!st.segs.length) { l.innerHTML = '<div class="vazio">A transcrição aparece aqui, trecho por trecho, enquanto é gerada.</div>'; return; }
+  l.classList.toggle('editando', st.editando);
+  l.innerHTML = st.segs.map((s, i) =>
+    '<div class="seg" data-i="' + i + '">' +
+    '<button class="tempo" data-ir="' + i + '" title="Ir para este ponto do vídeo">' + hms(s.ini) + '</button>' +
+    '<div class="txt" contenteditable="' + st.editando + '">' + esc(s.texto) + '</div>' +
+    '<button class="sinal" data-sinal="' + i + '" title="Sinalizar este trecho">🤟</button></div>').join('');
+  if (st.rodando) l.scrollTop = l.scrollHeight;
+}
+$('lista').addEventListener('click', (e) => {
+  const ir = e.target.closest('[data-ir]'), sn = e.target.closest('[data-sinal]');
+  if (ir) { const v = $('player'); v.currentTime = st.segs[+ir.dataset.ir].ini; v.play().catch(() => {}); }
+  if (sn) {
+    document.querySelectorAll('.seg').forEach((x) => x.classList.toggle('ativo', x.dataset.i === sn.dataset.sinal));
+    lerEdicao(); sinalizar(st.segs[+sn.dataset.sinal].texto);
+  }
+});
+function lerEdicao() {
+  document.querySelectorAll('.seg .txt').forEach((el, i) => { if (st.segs[i]) st.segs[i].texto = el.innerText.trim(); });
+}
+function aplicarSegs(segs, aviso) {
+  st.segs = segs;
+  renderSegs();
+  const tem = segs.length > 0;
+  ['btnEditar', 'btnTxt', 'btnSrt', 'btnCopiar', 'btnSinalizar', 'btnGravar'].forEach((id) => { $(id).disabled = !tem; });
+  if (tem) {
+    passo(3); $('tagTrans').textContent = trechos(segs.length);
+    $('palco').textContent = segs.map((s) => s.texto).join(' '); $('palco').classList.remove('vazio-palco');
+  }
+  if (aviso) toast(aviso, 'ok');
+}
+$('btnEditar').onclick = () => {
+  if (st.editando) { lerEdicao(); salvar(); $('palco').textContent = textoCompleto(); toast('Edições salvas.', 'ok'); }
+  st.editando = !st.editando;
+  $('btnEditar').textContent = st.editando ? '💾 Salvar edição' : '✏️ Editar';
+  renderSegs();
+};
+function textoCompleto() { lerEdicao(); return st.segs.map((s) => s.texto).join(' '); }
+function baixar(nome, conteudo, tipo) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([conteudo], { type: tipo }));
+  a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+}
+function nomeBase() { return st.arquivo ? st.arquivo.name.replace(/\.[^.]+$/, '') : 'transcricao'; }
+function srtTempo(s) {
+  const ms = Math.round((s % 1) * 1000), t = Math.floor(s);
+  return [Math.floor(t / 3600), Math.floor((t % 3600) / 60), t % 60].map((n) => String(n).padStart(2, '0')).join(':') + ',' + String(ms).padStart(3, '0');
+}
+$('btnTxt').onclick = () => { lerEdicao(); baixar(nomeBase() + '.txt', st.segs.map((s) => s.texto).join('\n'), 'text/plain'); };
+$('btnSrt').onclick = () => {
+  lerEdicao();
+  baixar(nomeBase() + '.srt', st.segs.map((s, i) => (i + 1) + '\n' + srtTempo(s.ini) + ' ' + SETA + ' ' + srtTempo(s.fim) + '\n' + s.texto + '\n').join('\n'), 'text/plain');
+};
+$('btnCopiar').onclick = async () => {
+  try { await navigator.clipboard.writeText(textoCompleto()); toast('Texto copiado.', 'ok'); }
+  catch (e) { toast('Não foi possível copiar. Use o botão .txt.', 'erro'); }
+};
+
+/* Guarda a transcrição neste navegador, para reabrir o mesmo arquivo sem refazer */
+function chaveSalva(f) { return 'lvx_' + f.name + '_' + f.size; }
+function salvar() { try { if (st.arquivo) localStorage.setItem(chaveSalva(st.arquivo), JSON.stringify(st.segs)); } catch (e) { /* opcional */ } }
+function lerSalvo(f) { try { const s = JSON.parse(localStorage.getItem(chaveSalva(f)) || 'null'); return Array.isArray(s) && s.length ? s : null; } catch (e) { return null; } }
+
+/* Colar texto ou legenda (sem IA) */
+function tempoSeg(t) {
+  const m = String(t).trim().match(/(?:(\d+):)?(\d{1,2}):(\d{2})(?:[.,](\d+))?/);
+  return m ? Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3]) + Number('0.' + (m[4] || '0')) : 0;
+}
+function interpretar(bruto) {
+  const texto = String(bruto || '').replace(/\r/g, '').trim();
+  if (!texto) return [];
+  if (texto.indexOf(SETA) !== -1) {
+    const segs = [];
+    texto.split(/\n\s*\n/).forEach((bloco) => {
+      const ls = bloco.split('\n').map((x) => x.trim()).filter(Boolean);
+      const k = ls.findIndex((x) => x.indexOf(SETA) !== -1);
+      if (k === -1) return;
+      const p = ls[k].split(SETA);
+      const fala = ls.slice(k + 1).join(' ').replace(/<[^>]+>/g, '').trim();
+      if (fala) segs.push({ ini: tempoSeg(p[0]), fim: tempoSeg(p[1]), texto: fala });
+    });
+    return segs;
+  }
+  const segs = []; let atual = [];
+  texto.replace(/\s+/g, ' ').split(/(?<=[.!?…])\s+/).forEach((fr) => {
+    const ws = fr.split(' ').filter(Boolean);
+    if (atual.length && atual.length + ws.length > 22) { segs.push({ ini: 0, fim: 0, texto: atual.join(' ') }); atual = []; }
+    atual = atual.concat(ws);
+    while (atual.length > 30) segs.push({ ini: 0, fim: 0, texto: atual.splice(0, 22).join(' ') });
+  });
+  if (atual.length) segs.push({ ini: 0, fim: 0, texto: atual.join(' ') });
+  return segs;
+}
+$('btnColar').onclick = () => { $('txtColar').value = st.segs.map((s) => s.texto).join('\n'); $('modalColar').classList.remove('oculto'); };
+$('btnFecharColar').onclick = () => $('modalColar').classList.add('oculto');
+$('arqColar').onchange = () => {
+  const f = $('arqColar').files[0]; if (!f) return;
+  const r = new FileReader(); r.onload = () => { $('txtColar').value = String(r.result || ''); }; r.readAsText(f, 'UTF-8');
+};
+$('btnUsarColar').onclick = () => {
+  const segs = interpretar($('txtColar').value);
+  if (!segs.length) { toast('Cole um texto ou importe uma legenda.', 'erro'); return; }
+  $('modalColar').classList.add('oculto');
+  aplicarSegs(segs, trechos(segs.length) + ' pronto' + (segs.length === 1 ? '' : 's') + ' para sinalizar.');
+  salvar();
+};
+
+/* ================= 3. LIBRAS: AVATAR VLIBRAS ================= */
+let promVL = null;
+function garantirVLibras() {
+  if (promVL) return promVL;
+  $('tagVL').textContent = 'carregando avatar…';
+  promVL = new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = 'https://vlibras.gov.br/app/vlibras-plugin.js';
+    s.onload = () => {
+      try {
+        // Sem personalização (2º parâmetro vazio): avatar padrão do VLibras, camisa azul com o símbolo das mãos
+        new window.VLibras.Widget('https://vlibras.gov.br/app', undefined, 'icaro', 'L');
+        setTimeout(() => {
+          const b = document.querySelector('[vw-access-button]');
+          if (!b || !b.children.length) { try { window.dispatchEvent(new Event('load')); } catch (e) { /* ignora */ } }
+          $('tagVL').textContent = 'avatar pronto';
+          res();
+        }, 700);
+      } catch (e) { promVL = null; rej(e); }
+    };
+    s.onerror = () => { promVL = null; $('tagVL').textContent = 'avatar indisponível'; rej(new Error('Não foi possível carregar o VLibras. Verifique se a rede permite vlibras.gov.br.')); };
+    document.body.appendChild(s);
+  });
+  return promVL;
+}
+function enviarAoAvatar(texto) {
+  const alvo = $('palco');
+  alvo.textContent = texto; alvo.classList.remove('vazio-palco');
+  const w = document.querySelector('[vw-plugin-wrapper]');
+  const aberto = w && w.classList.contains('active');
+  const b = document.querySelector('[vw-access-button]');
+  if (!aberto && b) b.click();
+  setTimeout(() => alvo.click(), aberto ? 200 : 2800);
+}
+function sinalizar(texto) {
+  if (!texto) return;
+  garantirVLibras().then(() => enviarAoAvatar(texto)).catch((e) => toast(e.message, 'erro'));
+}
+$('btnSinalizar').onclick = () => sinalizar(textoCompleto());
+setTimeout(() => garantirVLibras().catch(() => {}), 1500);  // adianta o avatar em segundo plano
+
+/* Gravar o avatar sinalizando */
+function formato() {
+  const op = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
+  for (const t of op) { try { if (window.MediaRecorder && MediaRecorder.isTypeSupported(t)) return t; } catch (e) { /* segue */ } }
+  return '';
+}
+/** Junta todos os <canvas> da página, inclusive dentro de shadow DOM e de quadros da mesma origem. */
+function todosCanvas(raiz, lista) {
+  lista = lista || [];
+  try {
+    raiz.querySelectorAll('canvas').forEach((c) => lista.push(c));
+    raiz.querySelectorAll('*').forEach((el) => {
+      if (el.shadowRoot) todosCanvas(el.shadowRoot, lista);
+      if (el.tagName === 'IFRAME') { try { if (el.contentDocument) todosCanvas(el.contentDocument, lista); } catch (e) { /* quadro de outra origem */ } }
+    });
+  } catch (e) { /* ignora */ }
+  return lista;
+}
+/** O avatar é o maior canvas visível da página (o Express não usa outros canvas na tela). */
+function canvasAvatar() {
+  const vis = todosCanvas(document).filter((c) => {
+    const r = c.getBoundingClientRect();
+    return c.width > 80 && c.height > 80 && r.width > 40 && r.height > 40;
+  });
+  vis.sort((a, b) => b.width * b.height - a.width * a.height);
+  return vis[0] || null;
+}
+/** Área visível do VLibras na tela (o quadro do avatar, mesmo que protegido). */
+function areaAvatar() {
+  const raizes = Array.from(document.querySelectorAll('[vw], [vw-plugin-wrapper]'));
+  let cands = [];
+  raizes.forEach((r) => { cands = cands.concat(Array.from(r.querySelectorAll('iframe, canvas, [vw-plugin-wrapper]'))); cands.push(r); });
+  const vis = cands.filter((el) => { const b = el.getBoundingClientRect(); return b.width > 120 && b.height > 160 && getComputedStyle(el).visibility !== 'hidden'; });
+  vis.sort((a, b) => { const x = a.getBoundingClientRect(), y = b.getBoundingClientRect(); return x.width * x.height - y.width * y.height; });
+  return vis[0] || null;   // o MENOR elemento grande o bastante = o painel do avatar, sem sobras
+}
+function vlibrasAberto() {
+  const w = document.querySelector('[vw-plugin-wrapper]');
+  return !!((w && w.classList.contains('active')) || canvasAvatar() || areaAvatar());
+}
+function diagnosticoAvatar() {
+  const n = todosCanvas(document).length, q = document.querySelectorAll('iframe').length;
+  return ' (diagnóstico: ' + n + ' canvas e ' + q + ' quadro(s) na página)';
+}
+
+/* ---------- Gravação pela tela: para quando o avatar está num quadro protegido ---------- */
+st.telaStream = null;
+function telaAtiva() { return !!(st.telaStream && st.telaStream.getVideoTracks().some((t) => t.readyState === 'live')); }
+/** Pede (uma vez) para compartilhar ESTA aba e recorta a imagem só na área do avatar. Precisa de um clique do usuário. */
+async function prepararGravacaoTela() {
+  if (telaAtiva()) return st.telaStream;
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia)) {
+    throw new Error('Este navegador não permite gravar a tela. Use o Google Chrome atualizado.');
+  }
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getDisplayMedia({
+      video: { frameRate: 30, displaySurface: 'browser' }, audio: false,
+      preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude'
+    });
+  } catch (e) {
+    if (e && /policy/i.test(String(e.message || ''))) {
+      throw new Error('Este endereço do Google não permite gravar a tela. Abra o Express pelo arquivo no computador (ou pelo GitHub Pages), ou grave com Win + Shift + R.');
+    }
+    throw new Error('A gravação da tela não foi autorizada. Clique de novo e escolha “Esta aba”.');
+  }
+  const track = stream.getVideoTracks()[0];
+  const alvo = areaAvatar();
+  if (alvo && window.CropTarget && track.cropTo) {
+    try { await track.cropTo(await CropTarget.fromElement(alvo)); }
+    catch (e) { toast('Não foi possível recortar só o avatar: a aba inteira será gravada.'); }
+  } else {
+    toast('Seu navegador não recorta a área do avatar: a aba inteira será gravada.');
+  }
+  track.addEventListener('ended', () => { st.telaStream = null; });
+  st.telaStream = stream;
+  toast('Gravação da tela preparada. Agora clique no texto do quadro.', 'ok');
+  return stream;
+}
+/** Observa o vídeo gravado e avisa quando o avatar fica parado por alguns segundos (terminou de sinalizar). */
+function monitorarFim(track, aoTerminar) {
+  if (!('ImageCapture' in window)) return () => {};
+  const cap = new ImageCapture(track);
+  const c = document.createElement('canvas'); c.width = 48; c.height = 64;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  let anterior = null, parado = 0, mexeu = false, ocupado = false;
+  const t0 = Date.now();
+  const id = setInterval(async () => {
+    if (ocupado) return; ocupado = true;
+    try {
+      const bmp = await cap.grabFrame();
+      x.drawImage(bmp, 0, 0, 48, 64); if (bmp.close) bmp.close();
+      const d = x.getImageData(0, 0, 48, 64).data;
+      if (anterior) {
+        let s = 0;
+        for (let i = 0; i < d.length; i += 4) s += Math.abs(d[i] - anterior[i]) + Math.abs(d[i + 1] - anterior[i + 1]) + Math.abs(d[i + 2] - anterior[i + 2]);
+        const media = s / (d.length / 4 * 3);
+        if (media > 2.5) { mexeu = true; parado = 0; } else parado += 0.5;
+      }
+      anterior = d;
+      if (mexeu && parado >= 4 && Date.now() - t0 > 6000) { clearInterval(id); aoTerminar(); }
+    } catch (e) { /* quadro indisponível: tenta de novo */ } finally { ocupado = false; }
+  }, 500);
+  return () => clearInterval(id);
+}
+
+/** Começa a gravar o avatar. Se "enviar" for verdadeiro, também manda o texto para ele sinalizar. */
+async function iniciarGravacao(enviar) {
+  if (st.gravando) return;
+  const tipo = formato();
+  if (!tipo) { toast('Este navegador não grava vídeo. Use o Google Chrome.', 'erro'); return; }
+  const texto = textoCompleto();
+  st.gravando = true;
+  $('btnGravar').disabled = true;
+  $('resultado').classList.add('oculto');
+  $('rec').classList.remove('oculto');
+  $('recTxt').textContent = 'Preparando a gravação…'; $('recTxt2').textContent = '';
+  let pararMonitor = () => {};
+  try {
+    await garantirVLibras();
+    const w = document.querySelector('[vw-plugin-wrapper]');
+    if (!(w && w.classList.contains('active'))) { const b = document.querySelector('[vw-access-button]'); if (b) b.click(); }
+    let cv = canvasAvatar();
+    for (let i = 0; i < 6 && !cv && !areaAvatar(); i++) { await new Promise((r) => setTimeout(r, 500)); cv = canvasAvatar(); }
+    let stream, daTela = false;
+    if (cv) stream = cv.captureStream(30);
+    else {
+      if (!areaAvatar()) throw new Error('Não encontrei o avatar. Abra o VLibras (ícone azul à esquerda) e tente de novo.' + diagnosticoAvatar());
+      stream = await prepararGravacaoTela();   // avatar protegido: grava a aba recortada no avatar
+      daTela = true;
+    }
+    const partes = [];
+    const rec = new MediaRecorder(stream, { mimeType: tipo, videoBitsPerSecond: 2500000 });
+    rec.ondataavailable = (e) => { if (e.data && e.data.size) partes.push(e.data); };
+    const parado = new Promise((r) => { rec.onstop = r; });
+    const est = Math.round(texto.split(/\s+/).length * 0.8 + 6), max = est * 2 + 60;
+    rec.start(1000);
+    const t0 = Date.now();
+    if (enviar) enviarAoAvatar(texto);
+    await new Promise((fim) => {
+      const tk = setInterval(() => {
+        const s = Math.round((Date.now() - t0) / 1000);
+        $('recTxt').textContent = 'Gravando… ' + hms(s);
+        $('recTxt2').textContent = $('autoParar').checked
+          ? 'Para sozinho quando o avatar terminar (ou clique em Parar).'
+          : 'Clique em Parar quando o avatar terminar.';
+        if (s >= max) acabar();
+      }, 500);
+      function acabar() { clearInterval(tk); pararMonitor(); fim(); }
+      st.gravacao = acabar;
+      if ($('autoParar').checked) pararMonitor = monitorarFim(stream.getVideoTracks()[0], () => { toast('O avatar terminou. Finalizando o vídeo…'); acabar(); });
+    });
+    if (rec.state !== 'inactive') rec.stop();
+    await parado;
+    if (!daTela) stream.getTracks().forEach((t) => t.stop());   // a da tela fica pronta para a próxima gravação
+    if (!partes.length) throw new Error('A gravação ficou vazia. Deixe o avatar visível na tela.');
+    st.blobLibras = new Blob(partes, { type: tipo.split(';')[0] });
+    if (st.urlLibras) URL.revokeObjectURL(st.urlLibras);
+    st.urlLibras = URL.createObjectURL(st.blobLibras);
+    $('videoLibras').src = st.urlLibras;
+    const a = $('baixarLibras');
+    a.href = st.urlLibras; a.download = nomeBase() + ' - Libras.' + (tipo.indexOf('mp4') !== -1 ? 'mp4' : 'webm');
+    $('resultado').classList.remove('oculto');
+    if (noAppsScript) {
+      $('btnSalvarDrive').classList.remove('oculto'); $('btnSalvarDrive').disabled = false;
+      $('btnSalvarDrive').textContent = '☁️ Salvar no meu Google Drive'; $('lnkPastaDrive').classList.add('oculto');
+    }
+    toast('Vídeo em Libras gravado (' + mb(st.blobLibras.size) + '). Baixe ou salve no Drive.', 'ok');
+  } catch (e) { toast(e.message, 'erro'); }
+  finally {
+    pararMonitor(); st.gravando = false; st.gravacao = null;
+    $('rec').classList.add('oculto'); $('btnGravar').disabled = !st.segs.length;
+  }
+}
+$('btnGravar').onclick = () => iniciarGravacao(true);
+$('btnPreparar').onclick = async () => {
+  try { await garantirVLibras(); await prepararGravacaoTela(); atualizarStatusGravacao(); }
+  catch (e) { toast(e.message, 'erro'); }
+};
+$('btnParar').onclick = () => { if (st.gravacao) st.gravacao(); };
+
+/* ================= SALVAR NO GOOGLE DRIVE (quando aberto pelo Apps Script) ================= */
+const noAppsScript = !!(window.google && google.script && google.script.run);
+function chamarServidor(fn) {
+  return new Promise((res, rej) => {
+    google.script.run.withSuccessHandler(res).withFailureHandler((e) => rej(new Error(e && e.message ? e.message : String(e))))[fn]();
+  });
+}
+async function salvarNoDrive() {
+  if (!st.blobLibras) return;
+  const btn = $('btnSalvarDrive');
+  btn.disabled = true; btn.textContent = '☁️ Enviando…';
+  try {
+    const up = await chamarServidor('obterDadosUpload');
+    const limite = 'libraview' + Date.now();
+    const nome = $('baixarLibras').download || (nomeBase() + ' - Libras.mp4');
+    const meta = { name: nome, parents: [up.pastaId], mimeType: st.blobLibras.type };
+    const corpo = new Blob([
+      '--' + limite + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(meta) + '\r\n',
+      '--' + limite + '\r\nContent-Type: ' + st.blobLibras.type + '\r\n\r\n', st.blobLibras, '\r\n--' + limite + '--'
+    ]);
+    const r = await fetch(up.url, { method: 'POST', headers: { 'Authorization': 'Bearer ' + up.token, 'Content-Type': 'multipart/related; boundary=' + limite }, body: corpo });
+    if (!r.ok) throw new Error('o Drive respondeu ' + r.status);
+    btn.textContent = '✅ Salvo no Drive';
+    $('lnkPastaDrive').href = up.pastaUrl; $('lnkPastaDrive').classList.remove('oculto');
+    toast('Vídeo salvo na pasta "' + up.pastaNome + '" do seu Drive.', 'ok');
+  } catch (e) {
+    btn.disabled = false; btn.textContent = '☁️ Salvar no meu Google Drive';
+    toast('Não foi possível salvar no Drive: ' + e.message, 'erro');
+  }
+}
+$('btnSalvarDrive').onclick = salvarNoDrive;
+
+/* Relógio do cabeçalho: data e hora atuais, horário de Brasília */
+function atualizarRelogio() {
+  const agora = new Date();
+  try {
+    $('relData').textContent = agora.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'America/Sao_Paulo' });
+    $('relHora').textContent = agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'America/Sao_Paulo' });
+  } catch (e) {
+    $('relData').textContent = agora.toLocaleDateString('pt-BR');
+    $('relHora').textContent = agora.toLocaleTimeString('pt-BR');
+  }
+}
+atualizarRelogio();
+setInterval(atualizarRelogio, 1000);
+
+/* Janelas do cabeçalho */
+function abrirJanela(id) { $(id).classList.remove('oculto'); }
+function fecharJanelas() { ['modalNome', 'modalManual', 'modalColar'].forEach((id) => $(id).classList.add('oculto')); }
+$('btnNome').onclick = () => abrirJanela('modalNome');
+$('btnManual').onclick = () => abrirJanela('modalManual');
+document.querySelectorAll('[data-fechar]').forEach((b) => { b.onclick = fecharJanelas; });
+document.querySelectorAll('.fundo').forEach((f) => f.addEventListener('click', (e) => { if (e.target === f) fecharJanelas(); }));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fecharJanelas(); });
+
+/* Gravação automática: com o VLibras aberto, um clique (de verdade) no texto do quadro já começa a gravar.
+   O ouvinte fica na JANELA, na fase de captura, e é registrado antes do VLibras carregar: assim o Express
+   enxerga o clique mesmo que o VLibras interrompa o clique para usar o texto. */
+function dentroDoQuadro(x, y) {
+  const r = $('palco').getBoundingClientRect();
+  return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+}
+let ultimoGatilho = 0;
+function cliqueNoQuadro(e) {
+  if (!e.isTrusted || !$('autoGravar').checked || st.gravando || !st.segs.length) return;
+  // Usa a POSIÇÃO do clique: com o VLibras aberto, ele pode cobrir o texto com uma camada própria.
+  const x = e.clientX, y = e.clientY;
+  const naPosicao = typeof x === 'number' && dentroDoQuadro(x, y);
+  const noElemento = e.target && e.target.closest && e.target.closest('#palco');
+  if (!naPosicao && !noElemento) return;
+  if (Date.now() - ultimoGatilho < 1500) return;
+  ultimoGatilho = Date.now();
+  if (!vlibrasAberto()) { toast('Abra o VLibras (ícone azul à esquerda) e clique de novo no texto.'); return; }
+  if (!canvasAvatar() && !telaAtiva()) {
+    toast('Antes, clique em “🎬 Preparar gravação” e escolha “Esta aba”. Depois clique no texto de novo.', 'erro');
+    return;
+  }
+  toast('🎬 Gravação iniciada.');
+  iniciarGravacao(false);
+}
+['pointerdown', 'mousedown', 'click'].forEach((tipo) => {
+  window.addEventListener(tipo, cliqueNoQuadro, true);
+  document.addEventListener(tipo, cliqueNoQuadro, true);
+});
+
+/* Linha de status: mostra se o avatar foi encontrado e se a gravação automática está pronta */
+function atualizarStatusGravacao() {
+  const el = $('statusGrav');
+  if (st.gravando) { el.textContent = '🔴 Gravando…'; return; }
+  if (!$('autoGravar').checked) { el.textContent = '⚪ Gravação automática desligada. Use o botão 🎥 Gravar vídeo em Libras.'; return; }
+  if (!st.segs.length) { el.textContent = '⚪ Transcreva o vídeo (ou cole o texto) para liberar a gravação.'; return; }
+  if (!vlibrasAberto()) { el.textContent = '⚪ Aguardando: clique no ícone azul do VLibras, à esquerda.'; return; }
+  const protegido = !canvasAvatar();
+  $('btnPreparar').classList.toggle('oculto', !protegido || telaAtiva());
+  if (!protegido || telaAtiva()) { el.textContent = '🟢 Pronto: clique no texto do quadro roxo e a gravação começa sozinha.'; return; }
+  el.textContent = '🟡 O avatar fica num quadro protegido do VLibras. Clique em “🎬 Preparar gravação”, escolha “Esta aba” e permita. Só precisa fazer isso uma vez.';
+}
+setInterval(atualizarStatusGravacao, 1000);
+}
+</script>
+</body>
+</html>
