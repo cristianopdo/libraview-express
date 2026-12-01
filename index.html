@@ -693,14 +693,25 @@ function garantirVLibras() {
   });
   return promVL;
 }
+/* VLibras 7: o painel do avatar fica em #vlibras-app-root (shadow DOM) e fica ativo com data-active="true". */
+function raizVL() { return document.getElementById('vlibras-app-root'); }
+function vlAtivo() {
+  const r = raizVL();
+  if (r && r.getAttribute('data-active') === 'true') return true;
+  const w = document.querySelector('[vw-plugin-wrapper]');   // versões antigas do VLibras
+  return !!(w && w.classList.contains('active'));
+}
+function abrirVL() {
+  try { if (window.VLibrasWidget && typeof window.VLibrasWidget.open === 'function') { window.VLibrasWidget.open(false); return; } } catch (e) { /* segue */ }
+  const b = document.querySelector('[vw-access-button]');
+  if (b) b.click();
+}
 function enviarAoAvatar(texto) {
   const alvo = $('palco');
   alvo.textContent = texto; alvo.classList.remove('vazio-palco');
-  const w = document.querySelector('[vw-plugin-wrapper]');
-  const aberto = w && w.classList.contains('active');
-  const b = document.querySelector('[vw-access-button]');
-  if (!aberto && b) b.click();
-  setTimeout(() => alvo.click(), aberto ? 200 : 2800);
+  const aberto = vlAtivo();
+  if (!aberto) abrirVL();
+  setTimeout(() => alvo.click(), aberto ? 200 : 3500);
 }
 function sinalizar(texto) {
   if (!texto) return;
@@ -738,6 +749,14 @@ function canvasAvatar() {
 }
 /** Área visível do VLibras na tela (o quadro do avatar, mesmo que protegido). */
 function areaAvatar() {
+  const r = raizVL();
+  if (r && r.shadowRoot) {
+    const vis = (lista) => Array.from(lista).filter((el) => { const b = el.getBoundingClientRect(); return b.width > 120 && b.height > 160; });
+    const quadros = vis(r.shadowRoot.querySelectorAll('iframe'));       // o quadro do avatar (Unity)
+    if (quadros.length) { quadros.sort((a, b) => b.getBoundingClientRect().height - a.getBoundingClientRect().height); return quadros[0]; }
+    const caixas = vis(r.shadowRoot.querySelectorAll('*'));
+    if (caixas.length) { caixas.sort((a, b) => { const x = a.getBoundingClientRect(), y = b.getBoundingClientRect(); return x.width * x.height - y.width * y.height; }); return caixas[0]; }
+  }
   const raizes = Array.from(document.querySelectorAll('[vw], [vw-plugin-wrapper]'));
   let cands = [];
   raizes.forEach((r) => { cands = cands.concat(Array.from(r.querySelectorAll('iframe, canvas, [vw-plugin-wrapper]'))); cands.push(r); });
@@ -746,8 +765,7 @@ function areaAvatar() {
   return vis[0] || null;   // o MENOR elemento grande o bastante = o painel do avatar, sem sobras
 }
 function vlibrasAberto() {
-  const w = document.querySelector('[vw-plugin-wrapper]');
-  return !!((w && w.classList.contains('active')) || canvasAvatar() || areaAvatar());
+  return !!(vlAtivo() || canvasAvatar() || areaAvatar());
 }
 function diagnosticoAvatar() {
   const n = todosCanvas(document).length, q = document.querySelectorAll('iframe').length;
@@ -776,17 +794,39 @@ async function prepararGravacaoTela() {
     throw new Error('A gravação da tela não foi autorizada. Clique de novo e escolha “Esta aba”.');
   }
   const track = stream.getVideoTracks()[0];
+  st.telaRecorteNativo = false;
   const alvo = areaAvatar();
   if (alvo && window.CropTarget && track.cropTo) {
-    try { await track.cropTo(await CropTarget.fromElement(alvo)); }
-    catch (e) { toast('Não foi possível recortar só o avatar: a aba inteira será gravada.'); }
-  } else {
-    toast('Seu navegador não recorta a área do avatar: a aba inteira será gravada.');
+    try { await track.cropTo(await CropTarget.fromElement(alvo)); st.telaRecorteNativo = true; }
+    catch (e) { /* recorta depois, pelo canvas */ }
   }
-  track.addEventListener('ended', () => { st.telaStream = null; });
+  track.addEventListener('ended', () => { st.telaStream = null; atualizarStatusGravacao(); });
   st.telaStream = stream;
   toast('Gravação da tela preparada. Agora clique no texto do quadro.', 'ok');
   return stream;
+}
+/** Recorte manual: desenha só a área do avatar (da imagem da aba) num canvas e grava esse canvas. */
+function streamRecortado(stream) {
+  if (st.telaRecorteNativo) return { stream, parar: () => {} };
+  const alvo = areaAvatar();
+  if (!alvo) return { stream, parar: () => {} };
+  const v = document.createElement('video');
+  v.muted = true; v.playsInline = true; v.srcObject = stream; v.play().catch(() => {});
+  const c = document.createElement('canvas');
+  const ctx = c.getContext('2d');
+  const desenhar = () => {
+    if (!v.videoWidth) return;
+    const b = alvo.getBoundingClientRect();
+    const esc = v.videoWidth / window.innerWidth;            // imagem da aba x pixels da página
+    const w = Math.max(2, Math.round(b.width * esc)), h = Math.max(2, Math.round(b.height * esc));
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    ctx.drawImage(v, b.left * esc, b.top * esc, b.width * esc, b.height * esc, 0, 0, w, h);
+  };
+  const b0 = alvo.getBoundingClientRect();
+  c.width = Math.max(2, Math.round(b0.width)); c.height = Math.max(2, Math.round(b0.height));
+  const id = setInterval(desenhar, 33);
+  const saida = c.captureStream(30);
+  return { stream: saida, parar: () => { clearInterval(id); saida.getTracks().forEach((t) => t.stop()); v.srcObject = null; } };
 }
 /** Observa o vídeo gravado e avisa quando o avatar fica parado por alguns segundos (terminou de sinalizar). */
 function monitorarFim(track, aoTerminar) {
@@ -829,15 +869,15 @@ async function iniciarGravacao(enviar) {
   let pararMonitor = () => {};
   try {
     await garantirVLibras();
-    const w = document.querySelector('[vw-plugin-wrapper]');
-    if (!(w && w.classList.contains('active'))) { const b = document.querySelector('[vw-access-button]'); if (b) b.click(); }
+    if (!vlAtivo()) abrirVL();
     let cv = canvasAvatar();
-    for (let i = 0; i < 6 && !cv && !areaAvatar(); i++) { await new Promise((r) => setTimeout(r, 500)); cv = canvasAvatar(); }
+    for (let i = 0; i < 10 && !cv && !areaAvatar(); i++) { await new Promise((r) => setTimeout(r, 500)); cv = canvasAvatar(); }
     let stream, daTela = false;
     if (cv) stream = cv.captureStream(30);
     else {
       if (!areaAvatar()) throw new Error('Não encontrei o avatar. Abra o VLibras (ícone azul à esquerda) e tente de novo.' + diagnosticoAvatar());
-      stream = await prepararGravacaoTela();   // avatar protegido: grava a aba recortada no avatar
+      const rc = streamRecortado(await prepararGravacaoTela());   // avatar protegido: grava a aba recortada no avatar
+      stream = rc.stream; st.pararRecorte = rc.parar;
       daTela = true;
     }
     const partes = [];
@@ -864,6 +904,7 @@ async function iniciarGravacao(enviar) {
     if (rec.state !== 'inactive') rec.stop();
     await parado;
     if (!daTela) stream.getTracks().forEach((t) => t.stop());   // a da tela fica pronta para a próxima gravação
+    if (st.pararRecorte) { st.pararRecorte(); st.pararRecorte = null; }
     if (!partes.length) throw new Error('A gravação ficou vazia. Deixe o avatar visível na tela.');
     st.blobLibras = new Blob(partes, { type: tipo.split(';')[0] });
     if (st.urlLibras) URL.revokeObjectURL(st.urlLibras);
@@ -880,6 +921,7 @@ async function iniciarGravacao(enviar) {
   } catch (e) { toast(e.message, 'erro'); }
   finally {
     pararMonitor(); st.gravando = false; st.gravacao = null;
+    if (st.pararRecorte) { st.pararRecorte(); st.pararRecorte = null; }
     $('rec').classList.add('oculto'); $('btnGravar').disabled = !st.segs.length;
   }
 }
@@ -964,7 +1006,11 @@ function cliqueNoQuadro(e) {
   ultimoGatilho = Date.now();
   if (!vlibrasAberto()) { toast('Abra o VLibras (ícone azul à esquerda) e clique de novo no texto.'); return; }
   if (!canvasAvatar() && !telaAtiva()) {
-    toast('Antes, clique em “🎬 Preparar gravação” e escolha “Esta aba”. Depois clique no texto de novo.', 'erro');
+    // Primeira vez: pede para compartilhar "Esta aba" e, autorizado, grava e manda o texto de novo ao avatar.
+    toast('Escolha “Esta aba” e clique em Compartilhar. A gravação começa logo depois.');
+    prepararGravacaoTela()
+      .then(() => { atualizarStatusGravacao(); iniciarGravacao(true); })
+      .catch((err) => toast(err.message, 'erro'));
     return;
   }
   toast('🎬 Gravação iniciada.');
@@ -985,7 +1031,7 @@ function atualizarStatusGravacao() {
   const protegido = !canvasAvatar();
   $('btnPreparar').classList.toggle('oculto', !protegido || telaAtiva());
   if (!protegido || telaAtiva()) { el.textContent = '🟢 Pronto: clique no texto do quadro roxo e a gravação começa sozinha.'; return; }
-  el.textContent = '🟡 O avatar fica num quadro protegido do VLibras. Clique em “🎬 Preparar gravação”, escolha “Esta aba” e permita. Só precisa fazer isso uma vez.';
+  el.textContent = '🟡 Clique no texto do quadro (ou em “🎬 Preparar gravação”). Na janela do Chrome, escolha “Esta aba” e clique em Compartilhar. Só precisa fazer isso uma vez.';
 }
 setInterval(atualizarStatusGravacao, 1000);
 }
