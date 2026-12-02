@@ -828,14 +828,14 @@ function streamRecortado(stream) {
   const saida = c.captureStream(30);
   return { stream: saida, parar: () => { clearInterval(id); saida.getTracks().forEach((t) => t.stop()); v.srcObject = null; } };
 }
-/** Observa o vídeo gravado e avisa quando o avatar fica parado por alguns segundos (terminou de sinalizar). */
-function monitorarFim(track, aoTerminar) {
-  if (!('ImageCapture' in window)) return () => {};
+/** Observa o vídeo gravado e informa se o avatar está se mexendo (atualizado a cada meio segundo). */
+function observarMovimento(track) {
+  const est = { suportado: 'ImageCapture' in window, mexeu: false, ultimoMov: Date.now() };
+  if (!est.suportado) return { est, parar: () => {} };
   const cap = new ImageCapture(track);
   const c = document.createElement('canvas'); c.width = 48; c.height = 64;
   const x = c.getContext('2d', { willReadFrequently: true });
-  let anterior = null, parado = 0, mexeu = false, ocupado = false;
-  const t0 = Date.now();
+  let anterior = null, ocupado = false;
   const id = setInterval(async () => {
     if (ocupado) return; ocupado = true;
     try {
@@ -843,20 +843,39 @@ function monitorarFim(track, aoTerminar) {
       x.drawImage(bmp, 0, 0, 48, 64); if (bmp.close) bmp.close();
       const d = x.getImageData(0, 0, 48, 64).data;
       if (anterior) {
-        let s = 0;
-        for (let i = 0; i < d.length; i += 4) s += Math.abs(d[i] - anterior[i]) + Math.abs(d[i + 1] - anterior[i + 1]) + Math.abs(d[i + 2] - anterior[i + 2]);
-        const media = s / (d.length / 4 * 3);
-        if (media > 2.5) { mexeu = true; parado = 0; } else parado += 0.5;
+        let soma = 0;
+        for (let i = 0; i < d.length; i += 4) soma += Math.abs(d[i] - anterior[i]) + Math.abs(d[i + 1] - anterior[i + 1]) + Math.abs(d[i + 2] - anterior[i + 2]);
+        if (soma / (d.length / 4 * 3) > 2.5) { est.mexeu = true; est.ultimoMov = Date.now(); }
       }
       anterior = d;
-      if (mexeu && parado >= 4 && Date.now() - t0 > 6000) { clearInterval(id); aoTerminar(); }
     } catch (e) { /* quadro indisponível: tenta de novo */ } finally { ocupado = false; }
   }, 500);
-  return () => clearInterval(id);
+  return { est, parar: () => clearInterval(id) };
 }
 
+/** Divide o texto em blocos de frases (até ~350 letras). O VLibras sinaliza melhor textos curtos:
+    com um texto longo inteiro, ele para no meio. O Express manda um bloco por vez e grava tudo num vídeo só. */
+function blocos(texto, max) {
+  max = max || 350;
+  const frases = String(texto || '').replace(/\s+/g, ' ').trim().match(/[^.!?…]+[.!?…]*\s*/g) || [];
+  const saida = []; let atual = '';
+  frases.forEach((f) => {
+    f = f.trim(); if (!f) return;
+    while (f.length > max) {                       // frase gigante: corta no último espaço antes do limite
+      let corte = f.lastIndexOf(' ', max); if (corte < max / 2) corte = max;
+      if (atual) { saida.push(atual); atual = ''; }
+      saida.push(f.slice(0, corte).trim()); f = f.slice(corte).trim();
+    }
+    if (atual && (atual.length + 1 + f.length) > max) { saida.push(atual); atual = f; }
+    else atual = atual ? atual + ' ' + f : f;
+  });
+  if (atual) saida.push(atual);
+  return saida;
+}
+const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+
 /** Começa a gravar o avatar. Se "enviar" for verdadeiro, também manda o texto para ele sinalizar. */
-async function iniciarGravacao(enviar) {
+async function iniciarGravacao(enviar, partes0) {
   if (st.gravando) return;
   const tipo = formato();
   if (!tipo) { toast('Este navegador não grava vídeo. Use o Google Chrome.', 'erro'); return; }
@@ -881,26 +900,46 @@ async function iniciarGravacao(enviar) {
       daTela = true;
     }
     const partes = [];
-    const rec = new MediaRecorder(stream, { mimeType: tipo, videoBitsPerSecond: 2500000 });
+    const rec = new MediaRecorder(stream, { mimeType: tipo, videoBitsPerSecond: 1200000 });
     rec.ondataavailable = (e) => { if (e.data && e.data.size) partes.push(e.data); };
     const parado = new Promise((r) => { rec.onstop = r; });
-    const est = Math.round(texto.split(/\s+/).length * 0.8 + 6), max = est * 2 + 60;
+    const lista = partes0 || blocos(texto);
+    const totalPal = texto.split(/\s+/).length, max = Math.round(totalPal * 2 + 120 + lista.length * 10);
     rec.start(1000);
     const t0 = Date.now();
-    if (enviar) enviarAoAvatar(texto);
-    await new Promise((fim) => {
-      const tk = setInterval(() => {
-        const s = Math.round((Date.now() - t0) / 1000);
-        $('recTxt').textContent = 'Gravando… ' + hms(s);
-        $('recTxt2').textContent = $('autoParar').checked
-          ? 'Para sozinho quando o avatar terminar (ou clique em Parar).'
-          : 'Clique em Parar quando o avatar terminar.';
-        if (s >= max) acabar();
-      }, 500);
-      function acabar() { clearInterval(tk); pararMonitor(); fim(); }
-      st.gravacao = acabar;
-      if ($('autoParar').checked) pararMonitor = monitorarFim(stream.getVideoTracks()[0], () => { toast('O avatar terminou. Finalizando o vídeo…'); acabar(); });
-    });
+    let abortado = false, idx = 0;
+    const tk = setInterval(() => {
+      const s = Math.round((Date.now() - t0) / 1000);
+      $('recTxt').textContent = 'Gravando… ' + hms(s) + '  •  trecho ' + Math.min(idx + 1, lista.length) + ' de ' + lista.length;
+      $('recTxt2').textContent = 'O avatar sinaliza um trecho por vez; tudo vira um vídeo só. Clique em Parar para encerrar antes.';
+      if (s >= max) abortado = true;
+    }, 500);
+    st.gravacao = () => { abortado = true; };
+    const mov = observarMovimento(stream.getVideoTracks()[0]);
+    pararMonitor = () => { clearInterval(tk); mov.parar(); };
+    for (idx = 0; idx < lista.length && !abortado; idx++) {
+      const bloco = lista[idx];
+      mov.est.mexeu = false;
+      const inicio = Date.now();
+      if (idx > 0 || enviar) enviarAoAvatar(bloco);         // o 1º bloco do clique automático já foi para o avatar
+      const palavras = bloco.split(/\s+/).length;
+      const minimo = Math.max(3000, palavras * 250), limite = palavras * 1500 + 25000;
+      let reenviado = false;
+      while (!abortado) {
+        await espera(500);
+        const passou = Date.now() - inicio;
+        if (!mov.est.suportado) { if (passou >= palavras * 700 + 4000) break; continue; }
+        if (mov.est.mexeu && passou >= minimo && Date.now() - mov.est.ultimoMov >= 3500) break;   // terminou o bloco
+        if (!mov.est.mexeu && passou > 15000 && !reenviado) { reenviado = true; enviarAoAvatar(bloco); }  // não começou: manda de novo
+        if (passou > limite) break;                                                                   // segurança
+      }
+    }
+    if (!abortado && !$('autoParar').checked) {           // "parar sozinho" desligado: espera o botão Parar
+      $('recTxt2').textContent = 'O avatar terminou. Clique em Parar para finalizar o vídeo.';
+      while (!abortado) await espera(500);
+    }
+    pararMonitor();
+    $('palco').textContent = texto;                       // devolve o texto completo ao quadro
     if (rec.state !== 'inactive') rec.stop();
     await parado;
     if (!daTela) stream.getTracks().forEach((t) => t.stop());   // a da tela fica pronta para a próxima gravação
@@ -1005,16 +1044,18 @@ function cliqueNoQuadro(e) {
   if (Date.now() - ultimoGatilho < 1500) return;
   ultimoGatilho = Date.now();
   if (!vlibrasAberto()) { toast('Abra o VLibras (ícone azul à esquerda) e clique de novo no texto.'); return; }
+  const lista = blocos(textoCompleto());
+  if (lista.length) $('palco').textContent = lista[0];   // o VLibras lê o quadro no clique: recebe só o 1º trecho
   if (!canvasAvatar() && !telaAtiva()) {
     // Primeira vez: pede para compartilhar "Esta aba" e, autorizado, grava e manda o texto de novo ao avatar.
     toast('Escolha “Esta aba” e clique em Compartilhar. A gravação começa logo depois.');
     prepararGravacaoTela()
-      .then(() => { atualizarStatusGravacao(); iniciarGravacao(true); })
+      .then(() => { atualizarStatusGravacao(); iniciarGravacao(true, lista); })
       .catch((err) => toast(err.message, 'erro'));
     return;
   }
-  toast('🎬 Gravação iniciada.');
-  iniciarGravacao(false);
+  toast('🎬 Gravação iniciada (' + lista.length + ' trecho' + (lista.length === 1 ? '' : 's') + ').');
+  iniciarGravacao(false, lista);
 }
 ['pointerdown', 'mousedown', 'click'].forEach((tipo) => {
   window.addEventListener(tipo, cliqueNoQuadro, true);
